@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Máy chấm bài trắc nghiệm</title>
+</head>
+<body>
+    <h2>Tải lên file đáp án và bài làm</h2>
+    <form method="POST" action="/grade" enctype="multipart/form-data">
+        <label>File đáp án (CSV):</label>
+        <input type="file" name="answer" required><br><br>
+
+        <label>File bài làm học sinh (CSV):</label>
+        <input type="file" name="student" required><br><br>
+
+        <button type="submit">Chấm điểm</button>
+    </form>
+</body>
+</html>

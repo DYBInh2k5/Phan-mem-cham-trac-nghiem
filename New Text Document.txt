@@ -1,0 +1,26 @@
+📌 Bước 1: Kiểm tra bạn đang ở đúng thư mục chưa
+Trong terminal, gõ:
+
+bash
+Copy
+Edit
+cd Downloads\auto_grader
+(Dòng lệnh sẽ hiện như sau nếu đúng:
+(venv) PS C:\Users\Voduybinhv\Downloads\auto_grader>)
+
+📌 Bước 2: Chạy Flask app
+bash
+Copy
+Edit
+python app.py
+Nếu đúng, bạn sẽ thấy:
+
+csharp
+Copy
+Edit
+ * Running on http://127.0.0.1:5000
+📌 Bước 3: Mở trình duyệt
+Dán link này vào trình duyệt Chrome:
+
+👉 http://127.0.0.1:5000
+

@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Kết quả</title>
+</head>
+<body>
+    <h2>Kết quả chấm điểm</h2>
+    <table border="1">
+        <tr>
+            <th>Học sinh</th>
+            <th>Điểm</th>
+        </tr>
+        {% for r in results %}
+        <tr>
+            <td>{{ r.name }}</td>
+            <td>{{ r.score }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+    <br><a href="/">← Trở về</a>
+</body>
+</html>
