@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}Danh sách kỳ thi - OMR Auto-Grader{% endblock %}
+
+{% block content %}
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <!-- Left: Create Exam -->
+    <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm h-fit">
+        <h2 class="text-base font-semibold text-slate-900 mb-4">Tạo kỳ thi mới</h2>
+        <form id="create-exam-form" class="space-y-3">
+            <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Tên kỳ thi *</label>
+                <input type="text" name="title" required placeholder="VD: Kiểm tra giữa kỳ 1 - Toán 12"
+                    class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Môn học</label>
+                <input type="text" name="subject" placeholder="VD: Toán học"
+                    class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Mẫu phiếu OMR</label>
+                <select name="template_code"
+                    class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    {% for tpl in templates %}
+                    <option value="{{ tpl.template_code }}">{{ tpl.name }} ({{ tpl.total_questions }} câu)</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Thang điểm tối đa</label>
+                <input type="number" step="0.5" name="max_score" value="10"
+                    class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            </div>
+            <button type="submit"
+                class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 px-4 rounded-lg text-sm transition">
+                + Tạo kỳ thi
+            </button>
+            <p id="create-msg" class="text-xs text-red-600 hidden"></p>
+        </form>
+    </div>
+
+    <!-- Right: Exam List -->
+    <div class="lg:col-span-2 space-y-4">
+        <div class="flex items-center justify-between">
+            <h1 class="text-xl font-bold text-slate-900">Các kỳ thi ({{ exams|length }})</h1>
+        </div>
+
+        {% if exams %}
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {% for exam in exams %}
+            <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm hover:border-indigo-300 transition flex flex-col justify-between">
+                <div>
+                    <div class="flex items-start justify-between gap-2">
+                        <h3 class="font-semibold text-slate-900">{{ exam.title }}</h3>
+                        <span class="text-xs px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-medium shrink-0">
+                            {{ exam.total_questions }} câu
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-1">
+                        Môn: {{ exam.subject or 'Chưa đặt' }} · Thang điểm: {{ exam.max_score }}
+                    </p>
+                    <div class="mt-3 flex gap-4 text-xs text-slate-600">
+                        <span>Mã đề: <strong>{{ exam.answer_keys|length }}</strong></span>
+                        <span>Bài đã chấm: <strong>{{ exam.submissions|length }}</strong></span>
+                    </div>
+                </div>
+                <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
+                    <a href="/exams/{{ exam.id }}"
+                        class="text-sm font-medium text-indigo-600 hover:text-indigo-800">
+                        Mở bảng chấm →
+                    </a>
+                    <button onclick="deleteExam({{ exam.id }})"
+                        class="text-xs text-slate-400 hover:text-red-600">Xóa</button>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="bg-white rounded-xl border border-dashed border-slate-300 p-10 text-center text-slate-500 text-sm">
+            Chưa có kỳ thi nào. Hãy tạo kỳ thi đầu tiên ở cột bên trái.
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('create-exam-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const msg = document.getElementById('create-msg');
+    msg.classList.add('hidden');
+
+    const payload = {
+        title: form.title.value,
+        subject: form.subject.value,
+        template_code: form.template_code.value,
+        max_score: parseFloat(form.max_score.value || '10')
+    };
+
+    const res = await fetch('/api/exams', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (!res.ok) {
+        msg.textContent = data.error || 'Có lỗi xảy ra';
+        msg.classList.remove('hidden');
+        return;
+    }
+    window.location.href = `/exams/${data.id}`;
+});
+
+async function deleteExam(id) {
+    if (!confirm('Xóa kỳ thi này và toàn bộ bài chấm liên quan?')) return;
+    await fetch(`/api/exams/${id}`, { method: 'DELETE' });
+    window.location.reload();
+}
+</script>
+{% endblock %}

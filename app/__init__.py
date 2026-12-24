@@ -1,0 +1,25 @@
+from pathlib import Path
+from flask import Flask
+
+from app.config import Config
+from app.extensions import db
+from app.routes.api_routes import api_bp
+from app.routes.main_routes import main_bp
+
+
+def create_app(config_class=Config) -> Flask:
+    app = Flask(__name__)
+    app.config.from_object(config_class)
+
+    for folder_key in ("STORAGE_DIR", "UPLOAD_FOLDER", "OVERLAY_FOLDER", "EXPORT_FOLDER"):
+        Path(app.config[folder_key]).mkdir(parents=True, exist_ok=True)
+
+    db.init_app(app)
+
+    app.register_blueprint(main_bp)
+    app.register_blueprint(api_bp)
+
+    with app.app_context():
+        db.create_all()
+
+    return app

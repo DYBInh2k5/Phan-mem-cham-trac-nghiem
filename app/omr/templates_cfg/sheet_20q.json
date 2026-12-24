@@ -1,0 +1,47 @@
+{
+  "template_code": "sheet_20q",
+  "name": "Phiếu chuẩn 20 câu (A4)",
+  "warped_size": [1440, 2136],
+  "anchor_span_mm": [180.0, 267.0],
+  "anchor_margin_mm": 15.0,
+  "anchor_size_mm": 8.0,
+  "student_code": {
+    "digits": 6,
+    "x_start": 0.56,
+    "y_start": 0.08,
+    "dx": 0.032,
+    "dy": 0.021,
+    "radius_ratio": 0.011
+  },
+  "paper_code": {
+    "digits": 3,
+    "x_start": 0.81,
+    "y_start": 0.08,
+    "dx": 0.032,
+    "dy": 0.021,
+    "radius_ratio": 0.011
+  },
+  "questions": {
+    "total": 20,
+    "options": ["A", "B", "C", "D"],
+    "radius_ratio": 0.011,
+    "blocks": [
+      {
+        "start_q": 1,
+        "end_q": 10,
+        "x_start": 0.14,
+        "y_start": 0.36,
+        "dx": 0.055,
+        "dy": 0.032
+      },
+      {
+        "start_q": 11,
+        "end_q": 20,
+        "x_start": 0.58,
+        "y_start": 0.36,
+        "dx": 0.055,
+        "dy": 0.032
+      }
+    ]
+  }
+}

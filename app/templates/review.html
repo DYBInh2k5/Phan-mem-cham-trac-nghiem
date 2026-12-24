@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block title %}Hậu kiểm bài làm #{{ submission.id }}{% endblock %}
+
+{% block content %}
+<div class="mb-4 flex items-center justify-between">
+    <div>
+        <a href="/exams/{{ exam.id }}" class="text-xs text-indigo-600 hover:underline">← Quay lại kỳ thi: {{ exam.title }}</a>
+        <h1 class="text-xl font-bold text-slate-900 mt-1">
+            Chi tiết bài làm #{{ submission.id }} — Điểm: <span id="sub-score" class="text-indigo-600">{{ submission.score }}</span> ({{ submission.correct_count }}/{{ exam.total_questions }})
+        </h1>
+    </div>
+</div>
+
+{% if submission.flags_json %}
+<div class="mb-4 bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-800">
+    <strong>Cảnh báo phát hiện:</strong> {{ submission.flags_json|join(' | ') }}
+</div>
+{% endif %}
+
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <!-- Left: Overlay Image -->
+    <div class="bg-white rounded-xl border border-slate-200 p-4">
+        <h2 class="text-sm font-semibold text-slate-800 mb-3">Ảnh kiểm chứng (Overlay)</h2>
+        {% if submission.overlay_image_path %}
+        <img src="/storage/{{ submission.overlay_image_path }}" alt="OMR Overlay"
+            class="w-full rounded-lg border border-slate-200">
+        {% elif submission.original_image_path %}
+        <img src="/storage/{{ submission.original_image_path }}" alt="Original Sheet"
+            class="w-full rounded-lg border border-slate-200">
+        {% else %}
+        <div class="p-10 text-center text-slate-400 text-sm bg-slate-50 rounded-lg">
+            Bài làm được nhập từ CSV/Excel (không có ảnh phiếu).
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Right: Editable Answers -->
+    <div class="bg-white rounded-xl border border-slate-200 p-4">
+        <form id="review-form" class="space-y-4">
+            <div class="grid grid-cols-3 gap-3">
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">SBD</label>
+                    <input type="text" name="student_code" value="{{ submission.student_code }}"
+                        class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Họ tên / Nguồn</label>
+                    <input type="text" name="student_name" value="{{ submission.student_name }}"
+                        class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Mã đề</label>
+                    <input type="text" name="paper_code" value="{{ submission.paper_code }}"
+                        class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-mono">
+                </div>
+            </div>
+
+            <div class="max-h-[540px] overflow-y-auto border border-slate-200 rounded-lg">
+                <table class="w-full text-xs text-left">
+                    <thead class="bg-slate-50 text-slate-600 sticky top-0">
+                        <tr>
+                            <th class="px-3 py-2">Câu</th>
+                            <th class="px-3 py-2">Đã chọn</th>
+                            <th class="px-3 py-2">Đáp án đúng</th>
+                            <th class="px-3 py-2">Trạng thái</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        {% for ans in submission.answers %}
+                        <tr class="{% if ans.confidence_status in ('MULTI', 'FAINT') %}bg-amber-50{% elif not ans.is_correct %}bg-red-50/40{% endif %}">
+                            <td class="px-3 py-1.5 font-semibold">{{ ans.question_no }}</td>
+                            <td class="px-3 py-1.5">
+                                <select data-q="{{ ans.question_no }}" class="ans-select rounded border border-slate-300 px-2 py-1 text-xs">
+                                    {% for opt in ['A', 'B', 'C', 'D', 'BLANK', 'MULTI'] %}
+                                    <option value="{{ opt }}" {% if ans.selected_option == opt %}selected{% endif %}>{{ opt }}</option>
+                                    {% endfor %}
+                                </select>
+                            </td>
+                            <td class="px-3 py-1.5 font-mono font-semibold">{{ ans.correct_option or '—' }}</td>
+                            <td class="px-3 py-1.5">
+                                {% if ans.is_correct %}
+                                <span class="text-emerald-600 font-medium">Đúng</span>
+                                {% else %}
+                                <span class="text-red-600">Sai ({{ ans.confidence_status }})</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <button type="submit"
+                class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 rounded-lg text-sm">
+                💾 Lưu chỉnh sửa & Tính lại điểm
+            </button>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('review-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const answers = {};
+    document.querySelectorAll('.ans-select').forEach((sel) => {
+        answers[sel.dataset.q] = sel.value;
+    });
+
+    const res = await fetch('/api/submissions/{{ submission.id }}', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            student_code: form.student_code.value,
+            student_name: form.student_name.value,
+            paper_code: form.paper_code.value,
+            answers
+        })
+    });
+    if (res.ok) window.location.reload();
+});
+</script>
+{% endblock %}
