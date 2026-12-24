@@ -27,6 +27,11 @@ def client(tmp_path):
 
 
 def test_full_exam_csv_omr_review_and_export(client):
+    # 0. Healthcheck
+    res_health = client.get("/health")
+    assert res_health.status_code == 200
+    assert res_health.get_json()["status"] == "ok"
+
     # 1. Create exam (20 questions)
     res = client.post(
         "/api/exams",
@@ -106,3 +111,11 @@ def test_full_exam_csv_omr_review_and_export(client):
     res_sample_stu = client.get(f"/api/exams/{exam_id}/sample-csv?type=student")
     assert res_sample_stu.status_code == 200
     assert b"Nguyen Van A" in res_sample_stu.data
+
+    # 8. Update exam metadata
+    res_patch_exam = client.patch(
+        f"/api/exams/{exam_id}",
+        json={"title": "Kiểm tra Toán 20 câu (Đã cập nhật)", "subject": "Toán 12"},
+    )
+    assert res_patch_exam.status_code == 200
+    assert res_patch_exam.get_json()["subject"] == "Toán 12"

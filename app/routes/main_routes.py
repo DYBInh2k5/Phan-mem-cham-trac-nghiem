@@ -1,7 +1,7 @@
 import io
 from pathlib import Path
 
-from flask import Blueprint, abort, render_template, send_file, send_from_directory, current_app
+from flask import Blueprint, abort, jsonify, render_template, send_file, send_from_directory, current_app
 
 from app.models.exam import Exam
 from app.models.submission import Submission
@@ -9,6 +9,11 @@ from app.omr import list_available_templates
 from app.services import compute_exam_analytics, generate_omr_pdf
 
 main_bp = Blueprint("main", __name__)
+
+
+@main_bp.route("/health")
+def health():
+    return jsonify({"status": "ok"}), 200
 
 
 @main_bp.route("/")

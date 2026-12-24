@@ -50,6 +50,20 @@ def create_exam():
     return jsonify(exam.to_dict()), 201
 
 
+@api_bp.route("/exams/<int:exam_id>", methods=["PATCH"])
+def update_exam(exam_id: int):
+    exam = Exam.query.get_or_404(exam_id)
+    data = request.get_json(silent=True) or {}
+    if "title" in data and str(data["title"]).strip():
+        exam.title = str(data["title"]).strip()
+    if "subject" in data:
+        exam.subject = str(data["subject"]).strip()
+    if "max_score" in data and data["max_score"] is not None:
+        exam.max_score = float(data["max_score"])
+    db.session.commit()
+    return jsonify(exam.to_dict())
+
+
 @api_bp.route("/exams/<int:exam_id>", methods=["DELETE"])
 def delete_exam(exam_id: int):
     exam = Exam.query.get_or_404(exam_id)

@@ -5,12 +5,18 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 STORAGE_DIR = BASE_DIR / "storage"
 
 
+def _normalize_db_url(url: str) -> str:
+    if url.startswith("postgres://"):
+        return url.replace("postgres://", "postgresql://", 1)
+    return url
+
+
 class Config:
     """Application configuration for OMR Auto-Grader."""
 
     SECRET_KEY = os.environ.get("SECRET_KEY", "dev-omr-auto-grader-secret")
-    SQLALCHEMY_DATABASE_URI = os.environ.get(
-        "DATABASE_URL", f"sqlite:///{STORAGE_DIR / 'app.db'}"
+    SQLALCHEMY_DATABASE_URI = _normalize_db_url(
+        os.environ.get("DATABASE_URL", f"sqlite:///{STORAGE_DIR / 'app.db'}")
     )
     SQLALCHEMY_TRACK_MODIFICATIONS = False
 
