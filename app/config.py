@@ -22,7 +22,11 @@ class Config:
     )
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SQLALCHEMY_ENGINE_OPTIONS = (
-        {"connect_args": {"options": "-csearch_path=omr_grader,public"}}
+        {
+            "pool_pre_ping": True,
+            "pool_recycle": 300,
+            "connect_args": {"options": "-csearch_path=omr_grader,public"},
+        }
         if SQLALCHEMY_DATABASE_URI.startswith("postgresql")
         else {}
     )

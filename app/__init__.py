@@ -25,5 +25,6 @@ def create_app(config_class=Config) -> Flask:
 
     with app.app_context():
         db.create_all()
+        db.engine.dispose()
 
     return app

@@ -101,8 +101,8 @@
         <form id="omr-upload-form" class="space-y-3">
             <label id="drop-zone" class="flex flex-col items-center justify-center border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-xl p-4 cursor-pointer hover:border-indigo-500 transition text-center">
                 <span class="text-xl mb-1">📷</span>
-                <span id="drop-label" class="text-xs text-slate-500">Kéo thả ảnh/PDF vào đây hoặc bấm để chọn / chụp</span>
-                <input type="file" id="omr-files-input" name="files" multiple accept=".jpg,.jpeg,.png,.pdf" capture="environment" required class="hidden">
+                <span id="drop-label" class="text-xs text-slate-500">Kéo thả ảnh/PDF vào đây hoặc bấm để chọn file</span>
+                <input type="file" id="omr-files-input" name="files" multiple accept=".jpg,.jpeg,.png,.pdf" class="hidden">
             </label>
             <button type="submit" id="omr-btn"
                 class="w-full bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium py-2 rounded-lg transition">
@@ -294,8 +294,20 @@ document.getElementById('search-input')?.addEventListener('input', applyFilters)
 document.getElementById('status-filter')?.addEventListener('change', applyFilters);
 
 // Interactive Answer Key Grid
+const existingKeys = {
+    {% for ak in exam.answer_keys %}
+    "{{ ak.paper_code }}": {{ ak.answers_json|tojson }},
+    {% endfor %}
+};
 const gridAnswers = {};
-function openKeyModal() {
+
+function loadGridForPaperCode(code) {
+    Object.keys(gridAnswers).forEach(k => delete gridAnswers[k]);
+    const saved = existingKeys[code.trim().toUpperCase()] || {};
+    Object.entries(saved).forEach(([k, v]) => { gridAnswers[k] = v; });
+}
+
+function renderKeyGrid() {
     const container = document.getElementById('answer-grid-container');
     container.innerHTML = '';
     for (let q = 1; q <= totalQuestions; q++) {
@@ -308,18 +320,39 @@ function openKeyModal() {
             const b = document.createElement('button');
             b.type = 'button';
             b.textContent = opt;
-            b.className = `w-6 h-6 rounded-full font-bold transition ${gridAnswers[q] === opt ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600'}`;
+            b.dataset.q = String(q);
+            b.dataset.opt = opt;
+            const active = gridAnswers[String(q)] === opt;
+            b.className = `grid-opt-btn w-6 h-6 rounded-full font-bold transition ${active ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600'}`;
             b.onclick = () => {
-                gridAnswers[q] = opt;
-                openKeyModal();
+                gridAnswers[String(q)] = opt;
+                btns.querySelectorAll('.grid-opt-btn').forEach(btn => {
+                    const isSelected = btn.dataset.opt === opt;
+                    btn.className = `grid-opt-btn w-6 h-6 rounded-full font-bold transition ${isSelected ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600'}`;
+                });
             };
             btns.appendChild(b);
         });
         row.appendChild(btns);
         container.appendChild(row);
     }
+}
+
+function openKeyModal() {
+    const codeInput = document.getElementById('grid-paper-code');
+    if (Object.keys(existingKeys).length > 0 && !existingKeys[codeInput.value.trim().toUpperCase()]) {
+        codeInput.value = Object.keys(existingKeys)[0];
+    }
+    loadGridForPaperCode(codeInput.value);
+    renderKeyGrid();
     document.getElementById('key-modal').classList.remove('hidden');
 }
+
+document.getElementById('grid-paper-code').addEventListener('change', (e) => {
+    loadGridForPaperCode(e.target.value);
+    renderKeyGrid();
+});
+
 function closeKeyModal() { document.getElementById('key-modal').classList.add('hidden'); }
 async function saveKeyGrid() {
     const paper_code = document.getElementById('grid-paper-code').value.trim() || 'DEFAULT';
@@ -363,6 +396,7 @@ document.getElementById('key-manual-form').addEventListener('submit', async (e) 
 
 document.getElementById('omr-upload-form').addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (!omrInput.files.length) return showToast('Vui lòng chọn ít nhất 1 ảnh hoặc PDF', true);
     const btn = document.getElementById('omr-btn');
     btn.disabled = true;
     btn.textContent = 'Đang quét ảnh OMR...';

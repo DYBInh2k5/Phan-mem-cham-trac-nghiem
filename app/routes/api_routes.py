@@ -36,7 +36,12 @@ def create_exam():
         return jsonify({"error": f"Mẫu phiếu '{template_code}' không tồn tại"}), 400
 
     total_questions = int(data.get("total_questions") or cfg["questions"]["total"])
-    max_score = float(data.get("max_score") or 10.0)
+    try:
+        max_score = float(data.get("max_score") or 10.0)
+    except (TypeError, ValueError):
+        return jsonify({"error": "Thang điểm không hợp lệ"}), 400
+    if max_score <= 0:
+        return jsonify({"error": "Thang điểm phải lớn hơn 0"}), 400
     class_id = int(data["class_id"]) if data.get("class_id") else None
 
     exam = Exam(
@@ -183,6 +188,12 @@ def patch_submission(submission_id: int):
 @api_bp.route("/submissions/<int:submission_id>", methods=["DELETE"])
 def delete_submission(submission_id: int):
     sub = Submission.query.get_or_404(submission_id)
+    storage_dir = Path(current_app.config["STORAGE_DIR"])
+    for rel in (sub.original_image_path, sub.overlay_image_path):
+        if rel:
+            p = storage_dir / rel
+            if p.exists():
+                p.unlink(missing_ok=True)
     db.session.delete(sub)
     db.session.commit()
     return jsonify({"deleted": submission_id})
@@ -296,6 +307,9 @@ def add_student(class_id: int):
     name = str(data.get("full_name", "")).strip()
     if not code or not name:
         return jsonify({"error": "SBD và Họ tên không được để trống"}), 400
+    existing = Student.query.filter_by(class_id=cls.id, student_code=code).first()
+    if existing:
+        return jsonify({"error": f"SBD '{code}' đã tồn tại trong lớp {cls.name}"}), 409
     stu = Student(class_id=cls.id, student_code=code, full_name=name, email=str(data.get("email", "")).strip())
     db.session.add(stu)
     db.session.commit()
