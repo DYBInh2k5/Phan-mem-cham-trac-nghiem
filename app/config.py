@@ -7,7 +7,9 @@ STORAGE_DIR = BASE_DIR / "storage"
 
 def _normalize_db_url(url: str) -> str:
     if url.startswith("postgres://"):
-        return url.replace("postgres://", "postgresql://", 1)
+        return url.replace("postgres://", "postgresql+psycopg2://", 1)
+    if url.startswith("postgresql://"):
+        return url.replace("postgresql://", "postgresql+psycopg2://", 1)
     return url
 
 
@@ -21,7 +23,7 @@ class Config:
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SQLALCHEMY_ENGINE_OPTIONS = (
         {"connect_args": {"options": "-csearch_path=omr_grader,public"}}
-        if SQLALCHEMY_DATABASE_URI.startswith("postgresql://")
+        if SQLALCHEMY_DATABASE_URI.startswith("postgresql")
         else {}
     )
 
