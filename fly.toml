@@ -7,6 +7,10 @@ primary_region = 'sin'
   PORT = '5000'
   DATABASE_URL = 'sqlite:////app/storage/app.db'
 
+[[mounts]]
+  source = 'omr_storage'
+  destination = '/app/storage'
+
 [http_service]
   internal_port = 5000
   force_https = true

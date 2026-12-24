@@ -19,6 +19,11 @@ class Config:
         os.environ.get("DATABASE_URL", f"sqlite:///{STORAGE_DIR / 'app.db'}")
     )
     SQLALCHEMY_TRACK_MODIFICATIONS = False
+    SQLALCHEMY_ENGINE_OPTIONS = (
+        {"connect_args": {"options": "-csearch_path=omr_grader,public"}}
+        if SQLALCHEMY_DATABASE_URI.startswith("postgresql://")
+        else {}
+    )
 
     STORAGE_DIR = STORAGE_DIR
     UPLOAD_FOLDER = STORAGE_DIR / "uploads"
