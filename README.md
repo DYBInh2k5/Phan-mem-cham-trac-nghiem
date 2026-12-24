@@ -1,3 +1,13 @@
+---
+title: OMR Auto-Grader
+emoji: 📝
+colorFrom: indigo
+colorTo: blue
+sdk: docker
+app_port: 5000
+pinned: false
+---
+
 # Phan-mem-cham-trac-nghiem (OMR Auto-Grader)
 
 Hệ thống chấm bài trắc nghiệm tự động hỗ trợ **nhận diện phiếu tô đen ô (OMR)** từ ảnh/PDF scan và **chấm hàng loạt từ CSV/Excel**.
