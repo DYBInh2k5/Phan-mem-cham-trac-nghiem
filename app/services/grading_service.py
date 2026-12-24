@@ -1,6 +1,5 @@
 import uuid
 from pathlib import Path
-from typing import Dict, List, Tuple
 
 import cv2
 import fitz  # PyMuPDF
@@ -9,9 +8,36 @@ import pandas as pd
 from flask import current_app
 
 from app.extensions import db
+from app.models.audit import AuditLog
+from app.models.classroom import Student
 from app.models.exam import AnswerKey, Exam
 from app.models.submission import Submission, SubmissionAnswer
 from app.omr import AnchorNotFoundError, detect_omr_sheet, draw_debug_overlay
+
+
+def record_audit_log(
+    user_email: str, action: str, target_type: str, target_id: str, details: dict = None
+) -> None:
+    db.session.add(
+        AuditLog(
+            user_email=user_email or "system",
+            action=action,
+            target_type=target_type,
+            target_id=str(target_id),
+            details_json=details or {},
+        )
+    )
+
+
+def _match_student_by_code(exam: Exam, student_code: str):
+    code = (student_code or "").strip()
+    if not code or "?" in code:
+        return None
+    if exam.class_id:
+        stu = Student.query.filter_by(class_id=exam.class_id, student_code=code).first()
+        if stu:
+            return stu
+    return Student.query.filter_by(student_code=code).first()
 
 
 def _calc_score(correct_count: int, total_questions: int, max_score: float) -> float:
@@ -29,7 +55,7 @@ def _normalize_option(val) -> str:
     return s
 
 
-def save_answer_key(exam: Exam, paper_code: str, answers: Dict[str, str]) -> AnswerKey:
+def save_answer_key(exam: Exam, paper_code: str, answers: dict[str, str]) -> AnswerKey:
     paper_code = (paper_code or "DEFAULT").strip().upper() or "DEFAULT"
     clean_answers = {
         str(k).strip(): _normalize_option(v) for k, v in answers.items()
@@ -48,7 +74,7 @@ def save_answer_key(exam: Exam, paper_code: str, answers: Dict[str, str]) -> Ans
     return key
 
 
-def parse_answer_key_dataframe(df: pd.DataFrame) -> Dict[str, Dict[str, str]]:
+def parse_answer_key_dataframe(df: pd.DataFrame) -> dict[str, dict[str, str]]:
     """
     Parse answer key CSV/Excel.
     Supports either:
@@ -71,7 +97,7 @@ def parse_answer_key_dataframe(df: pd.DataFrame) -> Dict[str, Dict[str, str]]:
     if not q_cols:
         raise ValueError("File đáp án phải có các cột dạng Q1, Q2, ...")
 
-    keys_by_paper: Dict[str, Dict[str, str]] = {}
+    keys_by_paper: dict[str, dict[str, str]] = {}
     for _, row in df.iterrows():
         p_code = (
             str(row[paper_col]).strip().upper()
@@ -87,7 +113,7 @@ def parse_answer_key_dataframe(df: pd.DataFrame) -> Dict[str, Dict[str, str]]:
     return keys_by_paper
 
 
-def _load_images_from_file(file_path: Path) -> List[Tuple[str, np.ndarray]]:
+def _load_images_from_file(file_path: Path) -> list[tuple[str, np.ndarray]]:
     """Load BGR images from a JPG/PNG or multi-page PDF."""
     ext = file_path.suffix.lower()
     if ext == ".pdf":
@@ -114,7 +140,7 @@ def _load_images_from_file(file_path: Path) -> List[Tuple[str, np.ndarray]]:
     return [(file_path.name, bgr)]
 
 
-def grade_omr_files(exam: Exam, saved_paths: List[Path]) -> List[Submission]:
+def grade_omr_files(exam: Exam, saved_paths: list[Path]) -> list[Submission]:
     """Process uploaded OMR images/PDFs, grade them against exam answer keys, and persist."""
     upload_root = Path(current_app.config["UPLOAD_FOLDER"])
     overlay_root = Path(current_app.config["OVERLAY_FOLDER"])
@@ -129,7 +155,7 @@ def grade_omr_files(exam: Exam, saved_paths: List[Path]) -> List[Submission]:
         for ak in AnswerKey.query.filter_by(exam_id=exam.id).all()
     }
 
-    created_submissions: List[Submission] = []
+    created_submissions: list[Submission] = []
 
     for path in saved_paths:
         try:
@@ -177,7 +203,7 @@ def grade_omr_files(exam: Exam, saved_paths: List[Path]) -> List[Submission]:
                         )
 
                 correct_count = 0
-                sub_answers: List[SubmissionAnswer] = []
+                sub_answers: list[SubmissionAnswer] = []
                 for ans in det.answers:
                     corr = str(key_map.get(str(ans.question_no), "")).upper()
                     is_corr = (
@@ -208,15 +234,20 @@ def grade_omr_files(exam: Exam, saved_paths: List[Path]) -> List[Submission]:
                 overlay_path = overlay_root / overlay_name
                 cv2.imwrite(str(overlay_path), overlay_bgr)
 
+                matched_student = _match_student_by_code(exam, det.student_code)
+                if exam.class_id and matched_student is None and "?" not in det.student_code:
+                    flags.append(f"SBD '{det.student_code}' chưa có trong danh sách lớp")
+
                 sub = Submission(
                     exam_id=exam.id,
+                    student_id=matched_student.id if matched_student else None,
                     source_type="OMR_IMAGE",
                     student_code=det.student_code,
-                    student_name=label,
+                    student_name=matched_student.full_name if matched_student else label,
                     paper_code=det.paper_code,
                     correct_count=correct_count,
                     score=score,
-                    status=status,
+                    status="NEEDS_REVIEW" if flags else "OK",
                     flags_json=flags,
                     original_image_path=str(path.relative_to(upload_root.parent)),
                     overlay_image_path=f"overlays/{overlay_name}",
@@ -241,7 +272,7 @@ def grade_omr_files(exam: Exam, saved_paths: List[Path]) -> List[Submission]:
     return created_submissions
 
 
-def grade_csv_dataframe(exam: Exam, df: pd.DataFrame) -> List[Submission]:
+def grade_csv_dataframe(exam: Exam, df: pd.DataFrame) -> list[Submission]:
     """Grade student answers imported from a CSV or Excel DataFrame."""
     df = df.copy()
     df.columns = [str(c).strip() for c in df.columns]
@@ -264,7 +295,7 @@ def grade_csv_dataframe(exam: Exam, df: pd.DataFrame) -> List[Submission]:
         for ak in AnswerKey.query.filter_by(exam_id=exam.id).all()
     }
 
-    created: List[Submission] = []
+    created: list[Submission] = []
     for idx, row in df.iterrows():
         student_name = (
             str(row[name_col]).strip()
@@ -294,7 +325,7 @@ def grade_csv_dataframe(exam: Exam, df: pd.DataFrame) -> List[Submission]:
                 flags.append(f"Không tìm thấy đáp án cho mã đề '{paper_code}'")
 
         correct_count = 0
-        sub_answers: List[SubmissionAnswer] = []
+        sub_answers: list[SubmissionAnswer] = []
         for q_no in range(1, exam.total_questions + 1):
             col_name = next((c for c in df.columns if c.upper() == f"Q{q_no}"), None)
             selected = _normalize_option(row[col_name]) if col_name else "BLANK"
@@ -338,10 +369,12 @@ def update_submission_manual(
     student_code: str = None,
     student_name: str = None,
     paper_code: str = None,
-    answers_patch: Dict[str, str] = None,
+    answers_patch: dict[str, str] = None,
+    actor_email: str = "system",
 ) -> Submission:
     """Apply teacher manual edits and recalculate score."""
     exam = submission.exam
+    old_score = submission.score
 
     if student_code is not None:
         submission.student_code = student_code.strip()
@@ -382,6 +415,18 @@ def update_submission_manual(
     submission.score = _calc_score(correct_count, exam.total_questions, exam.max_score)
     submission.flags_json = []
     submission.status = "OK"
+
+    record_audit_log(
+        actor_email,
+        "EDIT_SUBMISSION",
+        "submission",
+        str(submission.id),
+        {
+            "old_score": old_score,
+            "new_score": submission.score,
+            "edited_questions": list(patch_map.keys()),
+        },
+    )
 
     db.session.commit()
     return submission

@@ -1,7 +1,6 @@
 import cv2
 import fitz
 import numpy as np
-
 from app.omr import detect_omr_sheet, load_template_config
 from app.services.template_service import generate_omr_pdf
 

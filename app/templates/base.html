@@ -1,26 +1,137 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="vi" class="h-full">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}OMR Auto-Grader{% endblock %}</title>
+    <title>{% block title %}OMR Studio Pro{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        };
+        if (localStorage.getItem('theme') === 'dark') {
+            document.documentElement.classList.add('dark');
+        }
+    </script>
+    <style>
+        @media print { .no-print { display: none !important; } }
+    </style>
 </head>
-<body class="bg-slate-50 text-slate-800 min-h-screen">
-    <nav class="bg-white border-b border-slate-200 sticky top-0 z-20">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between">
-            <a href="/" class="flex items-center gap-2 font-bold text-lg text-indigo-600">
-                <span>📝</span>
-                <span>OMR Auto-Grader</span>
-            </a>
-            <div class="text-xs text-slate-500">Hệ thống chấm trắc nghiệm tự động (OMR & CSV)</div>
+<body class="h-full bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 antialiased">
+<div class="min-h-full flex">
+    <!-- Left Sidebar -->
+    <aside class="no-print hidden md:flex md:w-60 md:flex-col md:fixed md:inset-y-0 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800">
+        <div class="h-14 flex items-center gap-2.5 px-5 border-b border-slate-200 dark:border-slate-800">
+            <div class="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center font-bold text-sm shadow-sm">OMR</div>
+            <div>
+                <div class="font-bold text-sm text-slate-900 dark:text-white leading-tight">OMR Studio Pro</div>
+                <div class="text-[10px] text-slate-400 font-medium">v2.0 EdTech SaaS</div>
+            </div>
         </div>
-    </nav>
 
-    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        {% block content %}{% endblock %}
-    </main>
+        <nav class="flex-1 px-3 py-4 space-y-1 text-sm">
+            <a href="/dashboard" class="flex items-center gap-2.5 px-3 py-2 rounded-lg font-medium {% if request.path in ('/', '/dashboard') %}bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %}">
+                <span>📊</span><span>Tổng quan & Kỳ thi</span>
+            </a>
+            <a href="/classes" class="flex items-center gap-2.5 px-3 py-2 rounded-lg font-medium {% if request.path.startswith('/classes') %}bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %}">
+                <span>🏫</span><span>Lớp & Học sinh</span>
+            </a>
+            <div class="pt-4 mt-4 border-t border-slate-200 dark:border-slate-800">
+                <div class="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Phiếu OMR chuẩn</div>
+                <a href="/templates/preview/sheet_20q" class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <span>📄</span><span>Mẫu 20 câu (PDF)</span>
+                </a>
+                <a href="/templates/preview/sheet_50q" class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <span>📄</span><span>Mẫu 50 câu (PDF)</span>
+                </a>
+                <a href="/templates/preview/sheet_100q" class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <span>📄</span><span>Mẫu 100 câu (PDF)</span>
+                </a>
+            </div>
+        </nav>
 
-    {% block scripts %}{% endblock %}
+        <div class="p-3 border-t border-slate-200 dark:border-slate-800 text-xs">
+            {% if g.current_user %}
+            <div class="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800">
+                <div class="truncate">
+                    <div class="font-semibold text-slate-800 dark:text-slate-100 truncate">{{ g.current_user.full_name }}</div>
+                    <div class="text-[10px] text-indigo-600 dark:text-indigo-400 font-mono">{{ g.current_user.role }}</div>
+                </div>
+                <a href="/logout" class="text-slate-400 hover:text-rose-600 text-[11px] shrink-0">Thoát</a>
+            </div>
+            {% else %}
+            <a href="/login" class="block w-full text-center bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 rounded-lg transition">
+                Đăng nhập Giáo viên
+            </a>
+            {% endif %}
+        </div>
+    </aside>
+
+    <!-- Main Area -->
+    <div class="flex-1 md:pl-60 flex flex-col min-w-0">
+        <header class="no-print h-14 bg-white/80 dark:bg-slate-900/80 backdrop-blur border-b border-slate-200 dark:border-slate-800 sticky top-0 z-20 px-4 sm:px-6 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <a href="/dashboard" class="md:hidden font-bold text-indigo-600 text-sm">OMR Studio</a>
+                <div class="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">{% block breadcrumb %}Hệ thống Chấm Trắc Nghiệm Thông Minh{% endblock %}</div>
+            </div>
+            <div class="flex items-center gap-2.5">
+                <a href="/classes" class="md:hidden text-xs px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700">Lớp học</a>
+                <button onclick="toggleTheme()" title="Đổi giao diện Sáng / Tối"
+                    class="p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs">
+                    🌓
+                </button>
+                {% if not g.current_user %}
+                <a href="/login" class="md:hidden text-xs bg-indigo-600 text-white px-3 py-1.5 rounded-lg">Đăng nhập</a>
+                {% endif %}
+            </div>
+        </header>
+
+        <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+              {% if messages %}
+                <div class="mb-4 space-y-2">
+                  {% for cat, msg in messages %}
+                  <div class="px-4 py-2.5 rounded-xl text-xs font-medium {% if cat == 'error' %}bg-rose-50 text-rose-700 border border-rose-200{% else %}bg-emerald-50 text-emerald-700 border border-emerald-200{% endif %}">
+                    {{ msg }}
+                  </div>
+                  {% endfor %}
+                </div>
+              {% endif %}
+            {% endwith %}
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+</div>
+
+<!-- Toast Container -->
+<div id="toast-box" class="fixed bottom-4 right-4 z-50 space-y-2"></div>
+
+<script>
+function toggleTheme() {
+    const html = document.documentElement;
+    html.classList.toggle('dark');
+    localStorage.setItem('theme', html.classList.contains('dark') ? 'dark' : 'light');
+}
+function showToast(msg, isError = false) {
+    const box = document.getElementById('toast-box');
+    const el = document.createElement('div');
+    el.className = `px-4 py-2.5 rounded-xl shadow-lg text-xs font-medium text-white transition ${isError ? 'bg-rose-600' : 'bg-emerald-600'}`;
+    el.textContent = msg;
+    box.appendChild(el);
+    setTimeout(() => el.remove(), 3500);
+}
+</script>
+{% block scripts %}{% endblock %}
 </body>
 </html>

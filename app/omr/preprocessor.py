@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-from typing import Tuple
 
 import cv2
 import numpy as np
@@ -90,7 +89,7 @@ def _find_corner_anchors(gray: np.ndarray) -> np.ndarray:
 
 
 def preprocess_sheet(
-    image_bgr: np.ndarray, warped_size: Tuple[int, int]
+    image_bgr: np.ndarray, warped_size: tuple[int, int]
 ) -> PreprocessResult:
     """Detect 4 corner markers, warp sheet to canonical size, and binarize bubbles."""
     if image_bgr is None or image_bgr.size == 0:
@@ -122,7 +121,11 @@ def preprocess_sheet(
     matrix = cv2.getPerspectiveTransform(anchors, dst_pts)
     warped_bgr = cv2.warpPerspective(image_bgr, matrix, (target_w, target_h))
     warped_gray = cv2.cvtColor(warped_bgr, cv2.COLOR_BGR2GRAY)
-    warped_blur = cv2.GaussianBlur(warped_gray, (5, 5), 0)
+
+    # CLAHE illumination normalization to reduce shadows/uneven lighting
+    clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
+    warped_norm = clahe.apply(warped_gray)
+    warped_blur = cv2.GaussianBlur(warped_norm, (5, 5), 0)
 
     _, warped_binary = cv2.threshold(
         warped_blur, 0, 255, cv2.THRESH_BINARY_INV | cv2.THRESH_OTSU

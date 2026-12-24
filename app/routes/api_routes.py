@@ -3,9 +3,8 @@ import uuid
 from pathlib import Path
 
 import pandas as pd
-from flask import Blueprint, current_app, jsonify, request, send_file
-
 from app.extensions import db
+from app.models.classroom import Classroom, Student
 from app.models.exam import Exam
 from app.models.submission import Submission
 from app.omr import load_template_config
@@ -18,6 +17,7 @@ from app.services import (
     save_answer_key,
     update_submission_manual,
 )
+from flask import Blueprint, current_app, g, jsonify, request, send_file
 
 api_bp = Blueprint("api", __name__, url_prefix="/api")
 
@@ -37,10 +37,13 @@ def create_exam():
 
     total_questions = int(data.get("total_questions") or cfg["questions"]["total"])
     max_score = float(data.get("max_score") or 10.0)
+    class_id = int(data["class_id"]) if data.get("class_id") else None
 
     exam = Exam(
         title=title,
         subject=str(data.get("subject", "")).strip(),
+        class_id=class_id,
+        created_by=g.current_user.id if g.get("current_user") else None,
         template_code=template_code,
         total_questions=total_questions,
         max_score=max_score,
@@ -164,6 +167,7 @@ def grade_csv_endpoint(exam_id: int):
 def patch_submission(submission_id: int):
     sub = Submission.query.get_or_404(submission_id)
     data = request.get_json(silent=True) or {}
+    actor = g.current_user.email if g.get("current_user") else "teacher"
 
     updated = update_submission_manual(
         sub,
@@ -171,6 +175,7 @@ def patch_submission(submission_id: int):
         student_name=data.get("student_name"),
         paper_code=data.get("paper_code"),
         answers_patch=data.get("answers"),
+        actor_email=actor,
     )
     return jsonify(updated.to_dict())
 
@@ -232,3 +237,66 @@ def download_sample_csv(exam_id: int):
         as_attachment=True,
         download_name=filename,
     )
+
+
+@api_bp.route("/classes", methods=["POST"])
+def create_classroom():
+    data = request.get_json(silent=True) or {}
+    name = str(data.get("name", "")).strip()
+    if not name:
+        return jsonify({"error": "Tên lớp không được để trống"}), 400
+    cls = Classroom(
+        name=name,
+        academic_year=str(data.get("academic_year", "2026-2027")).strip() or "2026-2027",
+    )
+    db.session.add(cls)
+    db.session.commit()
+    return jsonify(cls.to_dict()), 201
+
+
+@api_bp.route("/classes/<int:class_id>", methods=["DELETE"])
+def delete_classroom(class_id: int):
+    cls = Classroom.query.get_or_404(class_id)
+    db.session.delete(cls)
+    db.session.commit()
+    return jsonify({"deleted": class_id})
+
+
+@api_bp.route("/classes/<int:class_id>/students", methods=["POST"])
+def add_student(class_id: int):
+    cls = Classroom.query.get_or_404(class_id)
+    if "file" in request.files:
+        f = request.files["file"]
+        ext = Path(f.filename or "").suffix.lower()
+        if ext not in current_app.config["ALLOWED_CSV_EXTENSIONS"]:
+            return jsonify({"error": "Chỉ hỗ trợ file .csv hoặc .xlsx"}), 400
+        df = pd.read_csv(f) if ext == ".csv" else pd.read_excel(f)
+        df.columns = [str(c).strip().lower() for c in df.columns]
+        code_col = next((c for c in df.columns if c in ("sbd", "student_code", "ma_sv")), None)
+        name_col = next((c for c in df.columns if c in ("full_name", "name", "ho_ten")), None)
+        if not code_col or not name_col:
+            return jsonify({"error": "File cần có cột sbd/student_code và ho_ten/name"}), 400
+        added = 0
+        for _, row in df.iterrows():
+            code = str(row[code_col]).strip()
+            name = str(row[name_col]).strip()
+            if not code or not name or code.lower() == "nan":
+                continue
+            existing = Student.query.filter_by(class_id=cls.id, student_code=code).first()
+            if existing:
+                existing.full_name = name
+            else:
+                db.session.add(Student(class_id=cls.id, student_code=code, full_name=name))
+                added += 1
+        db.session.commit()
+        return jsonify({"added": added, "total": len(cls.students)})
+
+    data = request.get_json(silent=True) or {}
+    code = str(data.get("student_code", "")).strip()
+    name = str(data.get("full_name", "")).strip()
+    if not code or not name:
+        return jsonify({"error": "SBD và Họ tên không được để trống"}), 400
+    stu = Student(class_id=cls.id, student_code=code, full_name=name, email=str(data.get("email", "")).strip())
+    db.session.add(stu)
+    db.session.commit()
+    return jsonify(stu.to_dict()), 201

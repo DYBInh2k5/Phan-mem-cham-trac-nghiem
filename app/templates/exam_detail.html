@@ -1,154 +1,160 @@
 {% extends "base.html" %}
-{% block title %}{{ exam.title }} - OMR Auto-Grader{% endblock %}
+{% block title %}{{ exam.title }} - OMR Studio Pro{% endblock %}
+{% block breadcrumb %}Kỳ thi / {{ exam.title }}{% endblock %}
 
 {% block content %}
 <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
     <div>
-        <a href="/" class="text-xs text-indigo-600 hover:underline">← Tất cả kỳ thi</a>
-        <h1 class="text-2xl font-bold text-slate-900 mt-1">{{ exam.title }}</h1>
+        <a href="/dashboard" class="text-xs text-indigo-600 dark:text-indigo-400 hover:underline">← Tất cả kỳ thi</a>
+        <h1 class="text-2xl font-bold text-slate-900 dark:text-white mt-1">{{ exam.title }}</h1>
         <p class="text-xs text-slate-500">
-            Môn: {{ exam.subject or '—' }} · Mẫu phiếu: <code>{{ exam.template_code }}</code> ({{ exam.total_questions }} câu) · Thang điểm: {{ exam.max_score }}
+            Môn: {{ exam.subject or '—' }} · Lớp: {{ exam.classroom.name if exam.classroom else 'Tự do' }} · Mẫu: <code>{{ exam.template_code }}</code> ({{ exam.total_questions }} câu) · Thang: {{ exam.max_score }}
         </p>
     </div>
-    <div class="flex flex-wrap gap-2">
+    <div class="no-print flex flex-wrap gap-2">
         <a href="/exams/{{ exam.id }}/template/download"
-            class="bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-medium px-3.5 py-2 rounded-lg">
+            class="bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 text-slate-700 dark:text-slate-200 text-xs font-medium px-3.5 py-2 rounded-lg">
             ⬇ Tải phiếu OMR (PDF)
         </a>
         <a href="/api/exams/{{ exam.id }}/export?format=xlsx"
-            class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium px-3.5 py-2 rounded-lg">
+            class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium px-3.5 py-2 rounded-lg">
             📊 Xuất Excel
         </a>
         <a href="/api/exams/{{ exam.id }}/export?format=csv"
-            class="bg-slate-700 hover:bg-slate-800 text-white text-sm font-medium px-3.5 py-2 rounded-lg">
+            class="bg-slate-700 hover:bg-slate-800 text-white text-xs font-medium px-3.5 py-2 rounded-lg">
             Xuất CSV
         </a>
         <button onclick="window.print()"
-            class="bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-sm font-medium px-3.5 py-2 rounded-lg">
+            class="bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 text-slate-700 dark:text-slate-200 text-xs font-medium px-3.5 py-2 rounded-lg">
             🖨 In bảng điểm
         </button>
     </div>
 </div>
 
-<!-- Analytics Cards -->
+<!-- KPI Cards -->
 <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-    <div class="bg-white rounded-xl border border-slate-200 p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4">
         <div class="text-xs text-slate-500">Tổng bài chấm</div>
-        <div class="text-2xl font-bold text-slate-900 mt-1">{{ analytics.total_submissions }}</div>
+        <div class="text-2xl font-bold text-slate-900 dark:text-white mt-1">{{ analytics.total_submissions }}</div>
     </div>
-    <div class="bg-white rounded-xl border border-slate-200 p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4">
         <div class="text-xs text-slate-500">Điểm trung bình</div>
         <div class="text-2xl font-bold text-indigo-600 mt-1">{{ analytics.avg_score }}</div>
     </div>
-    <div class="bg-white rounded-xl border border-slate-200 p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4">
         <div class="text-xs text-slate-500">Cao nhất</div>
         <div class="text-2xl font-bold text-emerald-600 mt-1">{{ analytics.max_score }}</div>
     </div>
-    <div class="bg-white rounded-xl border border-slate-200 p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4">
         <div class="text-xs text-slate-500">Thấp nhất</div>
         <div class="text-2xl font-bold text-amber-600 mt-1">{{ analytics.min_score }}</div>
     </div>
 </div>
 
-<!-- 3 Action Panels: Answer Keys, OMR Upload, CSV Upload -->
-<div class="grid grid-cols-1 lg:grid-cols-3 gap-5 mb-6">
-    <!-- Panel 1: Answer Key -->
-    <div class="bg-white rounded-xl border border-slate-200 p-5">
-        <h2 class="font-semibold text-slate-900 mb-2">1. Đáp án chuẩn ({{ exam.answer_keys|length }} mã đề)</h2>
+<!-- Action Panels -->
+<div class="no-print grid grid-cols-1 lg:grid-cols-3 gap-5 mb-6">
+    <!-- Panel 1: Answer Keys + Interactive Grid Trigger -->
+    <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5">
+        <div class="flex items-center justify-between mb-2">
+            <h2 class="font-semibold text-slate-900 dark:text-white text-sm">1. Đáp án chuẩn ({{ exam.answer_keys|length }} mã)</h2>
+            <button onclick="openKeyModal()" class="text-xs bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 px-2.5 py-1 rounded-lg font-medium hover:bg-indigo-100">
+                🎛 Bảng nhập lưới
+            </button>
+        </div>
         <div class="flex flex-wrap gap-1.5 mb-3">
             {% for ak in exam.answer_keys %}
-            <span class="text-xs px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-medium">
-                Mã {{ ak.paper_code }} ({{ ak.answers_json|length }} câu)
+            <span class="text-xs px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 font-mono">
+                {{ ak.paper_code }} ({{ ak.answers_json|length }}Q)
             </span>
             {% else %}
             <span class="text-xs text-amber-600">Chưa có đáp án nào</span>
             {% endfor %}
         </div>
 
-        <form id="key-csv-form" class="space-y-2 mb-4 pb-4 border-b border-slate-100">
+        <form id="key-csv-form" class="space-y-2 mb-3 pb-3 border-b border-slate-100 dark:border-slate-800">
             <div class="flex items-center justify-between">
-                <label class="block text-xs font-medium text-slate-600">Import đáp án (CSV/Excel)</label>
+                <label class="text-xs text-slate-500">Import CSV/Excel</label>
                 <a href="/api/exams/{{ exam.id }}/sample-csv?type=key" class="text-xs text-indigo-600 hover:underline">⬇ CSV mẫu</a>
             </div>
-            <input type="file" name="file" accept=".csv,.xlsx,.xls" required class="block w-full text-xs text-slate-600">
+            <input type="file" name="file" accept=".csv,.xlsx,.xls" required class="block w-full text-xs text-slate-500">
             <button type="submit" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-medium px-3 py-1.5 rounded-lg">
                 Upload File Đáp án
             </button>
         </form>
 
         <form id="key-manual-form" class="space-y-2">
-            <label class="block text-xs font-medium text-slate-600">Hoặc nhập nhanh chuỗi đáp án</label>
-            <input type="text" name="paper_code" placeholder="Mã đề (VD: 101 hoặc DEFAULT)" value="DEFAULT"
-                class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs">
-            <textarea name="raw_answers" rows="2" placeholder="VD: ABCDABCD... hoặc A,B,C,D..."
-                class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono"></textarea>
-            <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium px-3 py-1.5 rounded-lg">
-                Lưu đáp án nhanh
+            <div class="flex gap-2">
+                <input type="text" name="paper_code" placeholder="Mã đề" value="DEFAULT"
+                    class="w-24 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs font-mono">
+                <input type="text" name="raw_answers" placeholder="Nhập nhanh: ABCD..."
+                    class="flex-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs font-mono">
+            </div>
+            <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium py-1.5 rounded-lg">
+                Lưu chuỗi đáp án nhanh
             </button>
         </form>
-        <p id="key-msg" class="text-xs mt-2 hidden"></p>
     </div>
 
-    <!-- Panel 2: OMR Image/PDF Upload -->
-    <div class="bg-white rounded-xl border border-slate-200 p-5">
-        <h2 class="font-semibold text-slate-900 mb-2">2. Chấm phiếu tô đen (OMR)</h2>
-        <p class="text-xs text-slate-500 mb-3">Tải lên 1 hoặc nhiều ảnh chụp/scan (<code>.jpg</code>, <code>.png</code>) hoặc file <code>.pdf</code> nhiều trang.</p>
+    <!-- Panel 2: Drag & Drop OMR Upload -->
+    <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5">
+        <h2 class="font-semibold text-slate-900 dark:text-white text-sm mb-2">2. Chấm phiếu tô đen (OMR)</h2>
         <form id="omr-upload-form" class="space-y-3">
-            <input type="file" name="files" multiple accept=".jpg,.jpeg,.png,.pdf" capture="environment" required
-                class="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:text-indigo-700 file:font-medium">
+            <label id="drop-zone" class="flex flex-col items-center justify-center border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-xl p-4 cursor-pointer hover:border-indigo-500 transition text-center">
+                <span class="text-xl mb-1">📷</span>
+                <span id="drop-label" class="text-xs text-slate-500">Kéo thả ảnh/PDF vào đây hoặc bấm để chọn / chụp</span>
+                <input type="file" id="omr-files-input" name="files" multiple accept=".jpg,.jpeg,.png,.pdf" capture="environment" required class="hidden">
+            </label>
             <button type="submit" id="omr-btn"
                 class="w-full bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium py-2 rounded-lg transition">
                 🔍 Quét & Chấm phiếu OMR
             </button>
         </form>
-        <p id="omr-msg" class="text-xs mt-2 hidden"></p>
     </div>
 
     <!-- Panel 3: CSV/Excel Student Upload -->
-    <div class="bg-white rounded-xl border border-slate-200 p-5">
+    <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5">
         <div class="flex items-center justify-between mb-2">
-            <h2 class="font-semibold text-slate-900">3. Chấm từ file CSV / Excel</h2>
+            <h2 class="font-semibold text-slate-900 dark:text-white text-sm">3. Chấm từ CSV / Excel</h2>
             <a href="/api/exams/{{ exam.id }}/sample-csv?type=student" class="text-xs text-emerald-600 hover:underline">⬇ CSV mẫu</a>
         </div>
-        <p class="text-xs text-slate-500 mb-3">Tải lên bảng bài làm có cột <code>name</code> (hoặc <code>sbd</code>), tùy chọn <code>paper_code</code> và <code>Q1..Q{{ exam.total_questions }}</code>.</p>
+        <p class="text-xs text-slate-500 mb-3">Tải bảng bài làm có cột <code>sbd</code> / <code>name</code>, <code>paper_code</code> và <code>Q1..Q{{ exam.total_questions }}</code>.</p>
         <form id="csv-upload-form" class="space-y-3">
             <input type="file" name="file" accept=".csv,.xlsx,.xls" required
-                class="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-emerald-50 file:text-emerald-700 file:font-medium">
+                class="block w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-emerald-50 file:text-emerald-700 file:font-medium">
             <button type="submit"
                 class="w-full bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium py-2 rounded-lg transition">
                 📄 Chấm file CSV/Excel
             </button>
         </form>
-        <p id="csv-msg" class="text-xs mt-2 hidden"></p>
     </div>
 </div>
 
 <!-- Charts Section -->
 {% if analytics.graded_count > 0 %}
 <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-6">
-    <div class="bg-white rounded-xl border border-slate-200 p-5">
-        <h2 class="font-semibold text-slate-900 text-sm mb-3">Phổ điểm kỳ thi</h2>
+    <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5">
+        <h2 class="font-semibold text-slate-900 dark:text-white text-sm mb-3">Phổ điểm kỳ thi</h2>
         <canvas id="scoreHistogramChart" height="140"></canvas>
     </div>
-    <div class="bg-white rounded-xl border border-slate-200 p-5">
-        <h2 class="font-semibold text-slate-900 text-sm mb-3">Tỉ lệ làm đúng theo từng câu (%)</h2>
+    <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5">
+        <h2 class="font-semibold text-slate-900 dark:text-white text-sm mb-3">Tỉ lệ làm đúng theo từng câu (%)</h2>
         <canvas id="questionAccuracyChart" height="140"></canvas>
     </div>
 </div>
 {% endif %}
 
 <!-- Results Table -->
-<div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
-    <div class="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+<div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
+    <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-3">
-            <h2 class="font-semibold text-slate-900">Bảng kết quả chấm điểm</h2>
+            <h2 class="font-semibold text-slate-900 dark:text-white">Bảng kết quả chấm điểm</h2>
             <span class="text-xs text-slate-500">Tổng: {{ exam.submissions|length }} bài</span>
         </div>
-        <div class="flex flex-wrap items-center gap-2">
+        <div class="no-print flex flex-wrap items-center gap-2">
             <input type="text" id="search-input" placeholder="Tìm SBD hoặc tên..."
-                class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs">
             <select id="status-filter"
-                class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs">
                 <option value="ALL">Tất cả trạng thái</option>
                 <option value="NEEDS_REVIEW">Cần kiểm tra</option>
                 <option value="OK">OK</option>
@@ -158,7 +164,7 @@
     </div>
     <div class="overflow-x-auto">
         <table class="w-full text-sm text-left">
-            <thead class="bg-slate-50 text-xs text-slate-600 uppercase">
+            <thead class="bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-600 dark:text-slate-300 uppercase">
                 <tr>
                     <th class="px-4 py-3">#</th>
                     <th class="px-4 py-3">Nguồn</th>
@@ -168,31 +174,31 @@
                     <th class="px-4 py-3">Đúng</th>
                     <th class="px-4 py-3">Điểm</th>
                     <th class="px-4 py-3">Trạng thái</th>
-                    <th class="px-4 py-3 text-right">Thao tác</th>
+                    <th class="no-print px-4 py-3 text-right">Thao tác</th>
                 </tr>
             </thead>
-            <tbody class="divide-y divide-slate-100">
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
                 {% for sub in exam.submissions %}
-                <tr class="hover:bg-slate-50 sub-row" data-status="{{ sub.status }}" data-search="{{ (sub.student_code ~ ' ' ~ sub.student_name ~ ' ' ~ sub.paper_code)|lower }}">
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 sub-row" data-status="{{ sub.status }}" data-search="{{ (sub.student_code ~ ' ' ~ sub.student_name ~ ' ' ~ sub.paper_code)|lower }}">
                     <td class="px-4 py-3 text-slate-400">{{ loop.index }}</td>
                     <td class="px-4 py-3 text-xs font-mono">{{ sub.source_type }}</td>
-                    <td class="px-4 py-3 font-medium">{{ sub.student_code or '—' }}</td>
+                    <td class="px-4 py-3 font-mono font-medium">{{ sub.student_code or '—' }}</td>
                     <td class="px-4 py-3">{{ sub.student_name or '—' }}</td>
                     <td class="px-4 py-3 font-mono">{{ sub.paper_code }}</td>
                     <td class="px-4 py-3">{{ sub.correct_count }}/{{ exam.total_questions }}</td>
-                    <td class="px-4 py-3 font-bold text-indigo-700">{{ sub.score }}</td>
+                    <td class="px-4 py-3 font-bold text-indigo-600 dark:text-indigo-400">{{ sub.score }}</td>
                     <td class="px-4 py-3">
                         {% if sub.status == 'OK' %}
                         <span class="text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-medium">OK</span>
                         {% elif sub.status == 'NEEDS_REVIEW' %}
                         <span class="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-medium" title="{{ (sub.flags_json or [])|join('; ') }}">Cần kiểm tra</span>
                         {% else %}
-                        <span class="text-xs px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-medium" title="{{ (sub.flags_json or [])|join('; ') }}">Lỗi</span>
+                        <span class="text-xs px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-medium" title="{{ (sub.flags_json or [])|join('; ') }}">Lỗi</span>
                         {% endif %}
                     </td>
-                    <td class="px-4 py-3 text-right space-x-2">
-                        <a href="/submissions/{{ sub.id }}/review" class="text-xs font-medium text-indigo-600 hover:underline">Chi tiết / Sửa</a>
-                        <button onclick="deleteSubmission({{ sub.id }})" class="text-xs text-slate-400 hover:text-red-600">Xóa</button>
+                    <td class="no-print px-4 py-3 text-right space-x-2">
+                        <a href="/submissions/{{ sub.id }}/review" class="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline">Review Studio</a>
+                        <button onclick="deleteSubmission({{ sub.id }})" class="text-xs text-slate-400 hover:text-rose-600">Xóa</button>
                     </td>
                 </tr>
                 {% else %}
@@ -206,12 +212,37 @@
         </table>
     </div>
 </div>
+
+<!-- Interactive Answer Key Grid Modal -->
+<div id="key-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 max-w-3xl w-full max-h-[88vh] flex flex-col shadow-xl">
+        <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+            <div>
+                <h3 class="font-bold text-slate-900 dark:text-white">Bảng nhập Đáp án Trực quan</h3>
+                <p class="text-xs text-slate-500">Click chọn A/B/C/D cho từng câu</p>
+            </div>
+            <button onclick="closeKeyModal()" class="text-slate-400 hover:text-slate-700 text-lg">✕</button>
+        </div>
+        <div class="p-5 overflow-y-auto space-y-4">
+            <div class="flex items-center gap-3">
+                <label class="text-xs font-medium">Mã đề:</label>
+                <input type="text" id="grid-paper-code" value="101" class="w-28 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-mono">
+            </div>
+            <div id="answer-grid-container" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5"></div>
+        </div>
+        <div class="px-5 py-3.5 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
+            <button onclick="closeKeyModal()" class="px-4 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700">Hủy</button>
+            <button onclick="saveKeyGrid()" class="px-4 py-2 text-xs rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold">💾 Lưu Đáp án</button>
+        </div>
+    </div>
+</div>
 {% endblock %}
 
 {% block scripts %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script>
 const examId = {{ exam.id }};
+const totalQuestions = {{ exam.total_questions }};
 const analyticsData = {{ analytics|tojson }};
 
 if (analyticsData.graded_count > 0) {
@@ -219,33 +250,37 @@ if (analyticsData.graded_count > 0) {
         type: 'bar',
         data: {
             labels: analyticsData.histogram.map(h => h.range),
-            datasets: [{
-                label: 'Số bài thi',
-                data: analyticsData.histogram.map(h => h.count),
-                backgroundColor: '#6366f1',
-                borderRadius: 6
-            }]
+            datasets: [{ label: 'Số bài thi', data: analyticsData.histogram.map(h => h.count), backgroundColor: '#6366f1', borderRadius: 6 }]
         },
         options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
     });
-
     new Chart(document.getElementById('questionAccuracyChart'), {
         type: 'line',
         data: {
             labels: analyticsData.question_accuracy.map(q => 'Q' + q.question_no),
-            datasets: [{
-                label: '% Đúng',
-                data: analyticsData.question_accuracy.map(q => q.accuracy),
-                borderColor: '#10b981',
-                backgroundColor: 'rgba(16, 185, 129, 0.12)',
-                fill: true,
-                tension: 0.25
-            }]
+            datasets: [{ label: '% Đúng', data: analyticsData.question_accuracy.map(q => q.accuracy), borderColor: '#10b981', backgroundColor: 'rgba(16,185,129,0.12)', fill: true, tension: 0.25 }]
         },
         options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { min: 0, max: 100 } } }
     });
 }
 
+// Drag & Drop feedback
+const omrInput = document.getElementById('omr-files-input');
+const dropZone = document.getElementById('drop-zone');
+const dropLabel = document.getElementById('drop-label');
+omrInput.addEventListener('change', () => {
+    if (omrInput.files.length) dropLabel.textContent = `Đã chọn ${omrInput.files.length} file`;
+});
+dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('border-indigo-500'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('border-indigo-500'));
+dropZone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropZone.classList.remove('border-indigo-500');
+    omrInput.files = e.dataTransfer.files;
+    dropLabel.textContent = `Đã chọn ${omrInput.files.length} file`;
+});
+
+// Filters
 function applyFilters() {
     const q = (document.getElementById('search-input')?.value || '').trim().toLowerCase();
     const st = document.getElementById('status-filter')?.value || 'ALL';
@@ -258,26 +293,62 @@ function applyFilters() {
 document.getElementById('search-input')?.addEventListener('input', applyFilters);
 document.getElementById('status-filter')?.addEventListener('change', applyFilters);
 
-function showMsg(elId, text, isErr = false) {
-    const el = document.getElementById(elId);
-    el.textContent = text;
-    el.className = `text-xs mt-2 ${isErr ? 'text-red-600' : 'text-emerald-600'}`;
-    el.classList.remove('hidden');
+// Interactive Answer Key Grid
+const gridAnswers = {};
+function openKeyModal() {
+    const container = document.getElementById('answer-grid-container');
+    container.innerHTML = '';
+    for (let q = 1; q <= totalQuestions; q++) {
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 text-xs';
+        row.innerHTML = `<span class="font-mono font-semibold w-8">Q${q}</span>`;
+        const btns = document.createElement('div');
+        btns.className = 'flex gap-1';
+        ['A', 'B', 'C', 'D'].forEach(opt => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.textContent = opt;
+            b.className = `w-6 h-6 rounded-full font-bold transition ${gridAnswers[q] === opt ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600'}`;
+            b.onclick = () => {
+                gridAnswers[q] = opt;
+                openKeyModal();
+            };
+            btns.appendChild(b);
+        });
+        row.appendChild(btns);
+        container.appendChild(row);
+    }
+    document.getElementById('key-modal').classList.remove('hidden');
+}
+function closeKeyModal() { document.getElementById('key-modal').classList.add('hidden'); }
+async function saveKeyGrid() {
+    const paper_code = document.getElementById('grid-paper-code').value.trim() || 'DEFAULT';
+    const payload = {};
+    for (let q = 1; q <= totalQuestions; q++) {
+        if (gridAnswers[q]) payload[String(q)] = gridAnswers[q];
+    }
+    const res = await fetch(`/api/exams/${examId}/answer-keys`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ paper_code, answers: payload })
+    });
+    const data = await res.json();
+    if (!res.ok) return showToast(data.error || 'Lỗi lưu đáp án', true);
+    window.location.reload();
 }
 
 document.getElementById('key-csv-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const fd = new FormData(e.target);
-    const res = await fetch(`/api/exams/${examId}/answer-keys`, { method: 'POST', body: fd });
+    const res = await fetch(`/api/exams/${examId}/answer-keys`, { method: 'POST', body: new FormData(e.target) });
     const data = await res.json();
-    if (!res.ok) return showMsg('key-msg', data.error, true);
+    if (!res.ok) return showToast(data.error, true);
     window.location.reload();
 });
 
 document.getElementById('key-manual-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const raw = e.target.raw_answers.value.toUpperCase().replace(/[^A-D]/g, '');
-    if (!raw) return showMsg('key-msg', 'Vui lòng nhập các ký tự A, B, C, D', true);
+    if (!raw) return showToast('Vui lòng nhập các ký tự A, B, C, D', true);
     const answers = {};
     for (let i = 0; i < raw.length; i++) answers[String(i + 1)] = raw[i];
     const res = await fetch(`/api/exams/${examId}/answer-keys`, {
@@ -286,7 +357,7 @@ document.getElementById('key-manual-form').addEventListener('submit', async (e) 
         body: JSON.stringify({ paper_code: e.target.paper_code.value || 'DEFAULT', answers })
     });
     const data = await res.json();
-    if (!res.ok) return showMsg('key-msg', data.error, true);
+    if (!res.ok) return showToast(data.error, true);
     window.location.reload();
 });
 
@@ -294,22 +365,20 @@ document.getElementById('omr-upload-form').addEventListener('submit', async (e) 
     e.preventDefault();
     const btn = document.getElementById('omr-btn');
     btn.disabled = true;
-    btn.textContent = 'Đang xử lý ảnh...';
-    const fd = new FormData(e.target);
-    const res = await fetch(`/api/exams/${examId}/grade-omr`, { method: 'POST', body: fd });
+    btn.textContent = 'Đang quét ảnh OMR...';
+    const res = await fetch(`/api/exams/${examId}/grade-omr`, { method: 'POST', body: new FormData(e.target) });
     const data = await res.json();
     btn.disabled = false;
     btn.textContent = '🔍 Quét & Chấm phiếu OMR';
-    if (!res.ok) return showMsg('omr-msg', data.error, true);
+    if (!res.ok) return showToast(data.error, true);
     window.location.reload();
 });
 
 document.getElementById('csv-upload-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const fd = new FormData(e.target);
-    const res = await fetch(`/api/exams/${examId}/grade-csv`, { method: 'POST', body: fd });
+    const res = await fetch(`/api/exams/${examId}/grade-csv`, { method: 'POST', body: new FormData(e.target) });
     const data = await res.json();
-    if (!res.ok) return showMsg('csv-msg', data.error, true);
+    if (!res.ok) return showToast(data.error, true);
     window.location.reload();
 });
 

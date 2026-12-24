@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from app.extensions import db
 
@@ -11,13 +11,16 @@ class Exam(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     title = db.Column(db.String(200), nullable=False)
     subject = db.Column(db.String(120), nullable=False, default="")
+    class_id = db.Column(db.Integer, db.ForeignKey("classrooms.id"), nullable=True)
+    created_by = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
     template_code = db.Column(db.String(50), nullable=False, default="sheet_50q")
     total_questions = db.Column(db.Integer, nullable=False, default=50)
     max_score = db.Column(db.Float, nullable=False, default=10.0)
     created_at = db.Column(
-        db.DateTime, nullable=False, default=lambda: datetime.now(timezone.utc)
+        db.DateTime, nullable=False, default=lambda: datetime.now(UTC)
     )
 
+    classroom = db.relationship("Classroom", back_populates="exams")
     answer_keys = db.relationship(
         "AnswerKey", back_populates="exam", cascade="all, delete-orphan"
     )
@@ -30,6 +33,8 @@ class Exam(db.Model):
             "id": self.id,
             "title": self.title,
             "subject": self.subject,
+            "class_id": self.class_id,
+            "class_name": self.classroom.name if self.classroom else "",
             "template_code": self.template_code,
             "total_questions": self.total_questions,
             "max_score": self.max_score,
@@ -52,8 +57,8 @@ class AnswerKey(db.Model):
     updated_at = db.Column(
         db.DateTime,
         nullable=False,
-        default=lambda: datetime.now(timezone.utc),
-        onupdate=lambda: datetime.now(timezone.utc),
+        default=lambda: datetime.now(UTC),
+        onupdate=lambda: datetime.now(UTC),
     )
 
     exam = db.relationship("Exam", back_populates="answer_keys")

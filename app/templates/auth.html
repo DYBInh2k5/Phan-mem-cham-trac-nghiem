@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}{% if mode == 'register' %}Đăng ký{% else %}Đăng nhập{% endif %} - OMR Studio Pro{% endblock %}
+
+{% block content %}
+<div class="max-w-md mx-auto mt-8 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm">
+    <div class="text-center mb-6">
+        <div class="w-11 h-11 rounded-xl bg-indigo-600 text-white font-bold flex items-center justify-center mx-auto mb-3">OMR</div>
+        <h1 class="text-xl font-bold text-slate-900 dark:text-white">
+            {% if mode == 'register' %}Tạo tài khoản Giáo viên{% else %}Đăng nhập OMR Studio Pro{% endif %}
+        </h1>
+        <p class="text-xs text-slate-500 mt-1">Quản lý kỳ thi, lớp học và lưu vết hậu kiểm minh bạch</p>
+    </div>
+
+    <form method="POST" action="{% if mode == 'register' %}/register{% else %}/login{% endif %}" class="space-y-3.5">
+        {% if mode == 'register' %}
+        <div>
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Họ và tên</label>
+            <input type="text" name="full_name" required placeholder="VD: Nguyễn Minh Anh"
+                class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm">
+        </div>
+        <div>
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Vai trò</label>
+            <select name="role" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm">
+                <option value="TEACHER">Giáo viên (Teacher)</option>
+                <option value="ADMIN">Quản trị / Ban giám hiệu (Admin)</option>
+                <option value="PROCTOR">Giám thị (Proctor)</option>
+            </select>
+        </div>
+        {% endif %}
+
+        <div>
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Email</label>
+            <input type="email" name="email" required placeholder="giaovien@school.edu.vn"
+                class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm">
+        </div>
+        <div>
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Mật khẩu</label>
+            <input type="password" name="password" required placeholder="••••••••"
+                class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm">
+        </div>
+
+        <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-lg text-sm transition">
+            {% if mode == 'register' %}Đăng ký tài khoản{% else %}Đăng nhập{% endif %}
+        </button>
+    </form>
+
+    <div class="my-4 flex items-center gap-3 text-xs text-slate-400">
+        <div class="flex-1 h-px bg-slate-200 dark:bg-slate-800"></div>
+        <span>hoặc</span>
+        <div class="flex-1 h-px bg-slate-200 dark:bg-slate-800"></div>
+    </div>
+
+    <form method="POST" action="/demo-login">
+        <button type="submit" class="w-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 font-medium py-2 rounded-lg text-xs transition">
+            ⚡ Dùng nhanh tài khoản Giáo viên Demo
+        </button>
+    </form>
+
+    <div class="mt-4 text-center text-xs text-slate-500">
+        {% if mode == 'register' %}
+        Đã có tài khoản? <a href="/login" class="text-indigo-600 font-medium hover:underline">Đăng nhập</a>
+        {% else %}
+        Chưa có tài khoản? <a href="/register" class="text-indigo-600 font-medium hover:underline">Đăng ký mới</a>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

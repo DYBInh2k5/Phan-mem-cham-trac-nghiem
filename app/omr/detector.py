@@ -1,7 +1,6 @@
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
 
 import cv2
 import numpy as np
@@ -17,15 +16,15 @@ class BubbleDetection:
     selected_option: str
     confidence_status: str  # CLEAR | FAINT | MULTI | BLANK
     fill_ratio: float
-    all_ratios: Dict[str, float] = field(default_factory=dict)
+    all_ratios: dict[str, float] = field(default_factory=dict)
 
 
 @dataclass
 class OMRDetectionResult:
     student_code: str
     paper_code: str
-    answers: List[BubbleDetection]
-    flags: List[str]
+    answers: list[BubbleDetection]
+    flags: list[str]
     warped_bgr: np.ndarray
     template_cfg: dict
 
@@ -38,7 +37,7 @@ def load_template_config(template_code: str) -> dict:
         return json.load(f)
 
 
-def list_available_templates() -> List[dict]:
+def list_available_templates() -> list[dict]:
     templates = []
     for path in sorted(TEMPLATES_DIR.glob("*.json")):
         with path.open("r", encoding="utf-8") as f:
@@ -83,9 +82,9 @@ def _measure_circle_fill(
 def _read_digit_grid(
     binary_img: np.ndarray,
     grid_cfg: dict,
-    warped_size: Tuple[int, int],
+    warped_size: tuple[int, int],
     code_threshold: float,
-) -> Tuple[str, bool]:
+) -> tuple[str, bool]:
     """Read a multi-digit column grid (0-9 per column) such as SBD or Paper Code."""
     w, h = warped_size
     digits = grid_cfg["digits"]
@@ -131,7 +130,7 @@ def detect_omr_sheet(
 
     prep = preprocess_sheet(image_bgr, warped_size)
     binary = prep.warped_binary
-    flags: List[str] = []
+    flags: list[str] = []
 
     student_code, sbd_issue = _read_digit_grid(
         binary, cfg["student_code"], warped_size, code_threshold
@@ -148,7 +147,7 @@ def detect_omr_sheet(
     q_cfg = cfg["questions"]
     options = q_cfg["options"]
     q_radius = int(round(q_cfg["radius_ratio"] * w))
-    detections: List[BubbleDetection] = []
+    detections: list[BubbleDetection] = []
 
     multi_qs = []
     faint_qs = []
@@ -158,28 +157,31 @@ def detect_omr_sheet(
             ny = block["y_start"] + idx * block["dy"]
             cy = int(round(ny * h))
 
-            ratios: Dict[str, float] = {}
+            ratios: dict[str, float] = {}
             for opt_idx, opt in enumerate(options):
                 nx = block["x_start"] + opt_idx * block["dx"]
                 cx = int(round(nx * w))
                 ratios[opt] = _measure_circle_fill(binary, cx, cy, q_radius)
 
+            sorted_opts = sorted(ratios.items(), key=lambda x: x[1], reverse=True)
+            best_opt, best_ratio = sorted_opts[0]
+            second_ratio = sorted_opts[1][1] if len(sorted_opts) > 1 else 0.0
+            delta = best_ratio - second_ratio
+
             high_opts = [opt for opt, r in ratios.items() if r >= fill_high]
             faint_opts = [opt for opt, r in ratios.items() if fill_low <= r < fill_high]
-            best_opt = max(ratios, key=ratios.get)
-            best_ratio = ratios[best_opt]
 
-            if len(high_opts) > 1:
+            if len(high_opts) > 1 and delta < 0.18:
                 selected = "MULTI"
                 status = "MULTI"
                 multi_qs.append(q_no)
-            elif len(high_opts) == 1:
-                if faint_opts:
-                    selected = high_opts[0]
+            elif len(high_opts) >= 1 and (len(high_opts) == 1 or delta >= 0.18):
+                if faint_opts and delta < 0.20:
+                    selected = best_opt
                     status = "FAINT"
                     faint_qs.append(q_no)
                 else:
-                    selected = high_opts[0]
+                    selected = best_opt
                     status = "CLEAR"
             elif faint_opts:
                 selected = best_opt

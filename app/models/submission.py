@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from app.extensions import db
 
@@ -10,6 +10,7 @@ class Submission(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     exam_id = db.Column(db.Integer, db.ForeignKey("exams.id"), nullable=False)
+    student_id = db.Column(db.Integer, db.ForeignKey("students.id"), nullable=True)
     source_type = db.Column(db.String(20), nullable=False, default="OMR_IMAGE")
     student_code = db.Column(db.String(80), nullable=False, default="")
     student_name = db.Column(db.String(150), nullable=False, default="")
@@ -21,7 +22,7 @@ class Submission(db.Model):
     original_image_path = db.Column(db.String(500), nullable=True)
     overlay_image_path = db.Column(db.String(500), nullable=True)
     graded_at = db.Column(
-        db.DateTime, nullable=False, default=lambda: datetime.now(timezone.utc)
+        db.DateTime, nullable=False, default=lambda: datetime.now(UTC)
     )
 
     exam = db.relationship("Exam", back_populates="submissions")

@@ -1,10 +1,8 @@
-from typing import Dict, List
 
 import cv2
 import numpy as np
 
 from app.omr.detector import BubbleDetection
-
 
 COLOR_GREEN = (34, 197, 94)    # BGR
 COLOR_RED = (68, 68, 239)      # BGR
@@ -14,8 +12,8 @@ COLOR_AMBER = (11, 158, 245)   # BGR
 def draw_debug_overlay(
     warped_bgr: np.ndarray,
     template_cfg: dict,
-    detections: List[BubbleDetection],
-    answer_key: Dict[str, str],
+    detections: list[BubbleDetection],
+    answer_key: dict[str, str],
 ) -> np.ndarray:
     """Draw color-coded grading feedback circles on the warped OMR sheet."""
     overlay = warped_bgr.copy()

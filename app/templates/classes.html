@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}Quản lý Lớp & Học sinh - OMR Studio Pro{% endblock %}
+{% block breadcrumb %}Lớp học & Danh bạ Học sinh{% endblock %}
+
+{% block content %}
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <!-- Left: Create Classroom -->
+    <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 h-fit">
+        <h2 class="font-semibold text-slate-900 dark:text-white mb-3">+ Tạo lớp học mới</h2>
+        <form id="create-class-form" class="space-y-3">
+            <div>
+                <label class="block text-xs text-slate-500 mb-1">Tên lớp *</label>
+                <input type="text" name="name" required placeholder="VD: 12A1"
+                    class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm">
+            </div>
+            <div>
+                <label class="block text-xs text-slate-500 mb-1">Niên khóa</label>
+                <input type="text" name="academic_year" value="2026-2027"
+                    class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm">
+            </div>
+            <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 rounded-lg text-sm">
+                Tạo lớp học
+            </button>
+        </form>
+        <p class="text-[11px] text-slate-400 mt-3">Khi gắn lớp vào kỳ thi, hệ thống sẽ tự động khớp SBD trên phiếu OMR với Họ tên học sinh.</p>
+    </div>
+
+    <!-- Right: Class List -->
+    <div class="lg:col-span-2 space-y-4">
+        <h1 class="text-lg font-bold text-slate-900 dark:text-white">Danh sách lớp ({{ classes|length }})</h1>
+        {% for cls in classes %}
+        <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div>
+                    <h3 class="font-bold text-slate-900 dark:text-white">{{ cls.name }}</h3>
+                    <div class="text-xs text-slate-500">Niên khóa {{ cls.academic_year }} · {{ cls.students|length }} học sinh</div>
+                </div>
+                <button onclick="deleteClass({{ cls.id }})" class="text-xs text-slate-400 hover:text-rose-600">Xóa lớp</button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4 pb-4 border-b border-slate-100 dark:border-slate-800">
+                <form class="add-student-form flex gap-2" data-class-id="{{ cls.id }}">
+                    <input type="text" name="student_code" placeholder="SBD (6 số)" required class="w-28 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs font-mono">
+                    <input type="text" name="full_name" placeholder="Họ tên học sinh" required class="flex-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-xs">
+                    <button type="submit" class="bg-indigo-600 text-white text-xs px-3 py-1.5 rounded-lg shrink-0">+ Thêm</button>
+                </form>
+
+                <form class="import-students-form flex items-center gap-2" data-class-id="{{ cls.id }}">
+                    <input type="file" name="file" accept=".csv,.xlsx,.xls" required class="text-xs text-slate-500 flex-1">
+                    <button type="submit" class="bg-slate-800 text-white text-xs px-3 py-1.5 rounded-lg shrink-0">Import CSV/Excel</button>
+                </form>
+            </div>
+
+            {% if cls.students %}
+            <div class="max-h-48 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 text-xs">
+                {% for stu in cls.students %}
+                <div class="px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 flex items-center justify-between">
+                    <span class="truncate font-medium">{{ stu.full_name }}</span>
+                    <span class="font-mono text-indigo-600 dark:text-indigo-400 ml-2">{{ stu.student_code }}</span>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="text-xs text-slate-400">Chưa có học sinh nào trong lớp này.</div>
+            {% endif %}
+        </div>
+        {% else %}
+        <div class="bg-white dark:bg-slate-900 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center text-sm text-slate-400">
+            Chưa có lớp học nào.
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('create-class-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const res = await fetch('/api/classes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: e.target.name.value, academic_year: e.target.academic_year.value })
+    });
+    if (res.ok) window.location.reload();
+});
+
+document.querySelectorAll('.add-student-form').forEach(form => {
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const cid = form.dataset.classId;
+        const res = await fetch(`/api/classes/${cid}/students`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ student_code: form.student_code.value, full_name: form.full_name.value })
+        });
+        if (res.ok) window.location.reload();
+        else showToast('Lỗi thêm học sinh (trùng SBD?)', true);
+    });
+});
+
+document.querySelectorAll('.import-students-form').forEach(form => {
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const cid = form.dataset.classId;
+        const res = await fetch(`/api/classes/${cid}/students`, { method: 'POST', body: new FormData(form) });
+        if (res.ok) window.location.reload();
+        else showToast('Lỗi import danh sách', true);
+    });
+});
+
+async function deleteClass(id) {
+    if (!confirm('Xóa lớp học này?')) return;
+    await fetch(`/api/classes/${id}`, { method: 'DELETE' });
+    window.location.reload();
+}
+</script>
+{% endblock %}
