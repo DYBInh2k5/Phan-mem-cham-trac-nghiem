@@ -97,3 +97,12 @@ def test_full_exam_csv_omr_review_and_export(client):
     res_csv = client.get(f"/api/exams/{exam_id}/export?format=csv")
     assert res_csv.status_code == 200
     assert b"001234" in res_csv.data
+
+    # 7. Sample CSV templates
+    res_sample_key = client.get(f"/api/exams/{exam_id}/sample-csv?type=key")
+    assert res_sample_key.status_code == 200
+    assert b"paper_code" in res_sample_key.data
+
+    res_sample_stu = client.get(f"/api/exams/{exam_id}/sample-csv?type=student")
+    assert res_sample_stu.status_code == 200
+    assert b"Nguyen Van A" in res_sample_stu.data

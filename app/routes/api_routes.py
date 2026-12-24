@@ -189,3 +189,32 @@ def export_exam(exam_id: int):
         as_attachment=True,
         download_name=filename,
     )
+
+
+@api_bp.route("/exams/<int:exam_id>/sample-csv", methods=["GET"])
+def download_sample_csv(exam_id: int):
+    exam = Exam.query.get_or_404(exam_id)
+    kind = request.args.get("type", "student").lower()
+    q_cols = [f"Q{i}" for i in range(1, exam.total_questions + 1)]
+    sample_opts = ["A", "B", "C", "D"]
+
+    if kind == "key":
+        cols = ["paper_code"] + q_cols
+        row = ["101"] + [sample_opts[i % 4] for i in range(exam.total_questions)]
+        df = pd.DataFrame([row], columns=cols)
+        filename = f"mau_dap_an_{exam.total_questions}cau.csv"
+    else:
+        cols = ["sbd", "name", "paper_code"] + q_cols
+        row = ["000001", "Nguyen Van A", "101"] + [
+            sample_opts[i % 4] for i in range(exam.total_questions)
+        ]
+        df = pd.DataFrame([row], columns=cols)
+        filename = f"mau_bai_lam_{exam.total_questions}cau.csv"
+
+    data = df.to_csv(index=False, encoding="utf-8-sig").encode("utf-8-sig")
+    return send_file(
+        io.BytesIO(data),
+        mimetype="text/csv; charset=utf-8",
+        as_attachment=True,
+        download_name=filename,
+    )

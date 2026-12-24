@@ -62,7 +62,10 @@
         </div>
 
         <form id="key-csv-form" class="space-y-2 mb-4 pb-4 border-b border-slate-100">
-            <label class="block text-xs font-medium text-slate-600">Import đáp án từ CSV/Excel (cột paper_code, Q1..Q{{ exam.total_questions }})</label>
+            <div class="flex items-center justify-between">
+                <label class="block text-xs font-medium text-slate-600">Import đáp án (CSV/Excel)</label>
+                <a href="/api/exams/{{ exam.id }}/sample-csv?type=key" class="text-xs text-indigo-600 hover:underline">⬇ CSV mẫu</a>
+            </div>
             <input type="file" name="file" accept=".csv,.xlsx,.xls" required class="block w-full text-xs text-slate-600">
             <button type="submit" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-medium px-3 py-1.5 rounded-lg">
                 Upload File Đáp án
@@ -99,7 +102,10 @@
 
     <!-- Panel 3: CSV/Excel Student Upload -->
     <div class="bg-white rounded-xl border border-slate-200 p-5">
-        <h2 class="font-semibold text-slate-900 mb-2">3. Chấm từ file CSV / Excel</h2>
+        <div class="flex items-center justify-between mb-2">
+            <h2 class="font-semibold text-slate-900">3. Chấm từ file CSV / Excel</h2>
+            <a href="/api/exams/{{ exam.id }}/sample-csv?type=student" class="text-xs text-emerald-600 hover:underline">⬇ CSV mẫu</a>
+        </div>
         <p class="text-xs text-slate-500 mb-3">Tải lên bảng bài làm có cột <code>name</code> (hoặc <code>sbd</code>), tùy chọn <code>paper_code</code> và <code>Q1..Q{{ exam.total_questions }}</code>.</p>
         <form id="csv-upload-form" class="space-y-3">
             <input type="file" name="file" accept=".csv,.xlsx,.xls" required
@@ -113,11 +119,38 @@
     </div>
 </div>
 
+<!-- Charts Section -->
+{% if analytics.graded_count > 0 %}
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-6">
+    <div class="bg-white rounded-xl border border-slate-200 p-5">
+        <h2 class="font-semibold text-slate-900 text-sm mb-3">Phổ điểm kỳ thi</h2>
+        <canvas id="scoreHistogramChart" height="140"></canvas>
+    </div>
+    <div class="bg-white rounded-xl border border-slate-200 p-5">
+        <h2 class="font-semibold text-slate-900 text-sm mb-3">Tỉ lệ làm đúng theo từng câu (%)</h2>
+        <canvas id="questionAccuracyChart" height="140"></canvas>
+    </div>
+</div>
+{% endif %}
+
 <!-- Results Table -->
 <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
-    <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
-        <h2 class="font-semibold text-slate-900">Bảng kết quả chấm điểm</h2>
-        <span class="text-xs text-slate-500">Tổng: {{ exam.submissions|length }} bài</span>
+    <div class="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+            <h2 class="font-semibold text-slate-900">Bảng kết quả chấm điểm</h2>
+            <span class="text-xs text-slate-500">Tổng: {{ exam.submissions|length }} bài</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            <input type="text" id="search-input" placeholder="Tìm SBD hoặc tên..."
+                class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <select id="status-filter"
+                class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="ALL">Tất cả trạng thái</option>
+                <option value="NEEDS_REVIEW">Cần kiểm tra</option>
+                <option value="OK">OK</option>
+                <option value="ERROR">Lỗi</option>
+            </select>
+        </div>
     </div>
     <div class="overflow-x-auto">
         <table class="w-full text-sm text-left">
@@ -136,7 +169,7 @@
             </thead>
             <tbody class="divide-y divide-slate-100">
                 {% for sub in exam.submissions %}
-                <tr class="hover:bg-slate-50">
+                <tr class="hover:bg-slate-50 sub-row" data-status="{{ sub.status }}" data-search="{{ (sub.student_code ~ ' ' ~ sub.student_name ~ ' ' ~ sub.paper_code)|lower }}">
                     <td class="px-4 py-3 text-slate-400">{{ loop.index }}</td>
                     <td class="px-4 py-3 text-xs font-mono">{{ sub.source_type }}</td>
                     <td class="px-4 py-3 font-medium">{{ sub.student_code or '—' }}</td>
@@ -172,8 +205,54 @@
 {% endblock %}
 
 {% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script>
 const examId = {{ exam.id }};
+const analyticsData = {{ analytics|tojson }};
+
+if (analyticsData.graded_count > 0) {
+    new Chart(document.getElementById('scoreHistogramChart'), {
+        type: 'bar',
+        data: {
+            labels: analyticsData.histogram.map(h => h.range),
+            datasets: [{
+                label: 'Số bài thi',
+                data: analyticsData.histogram.map(h => h.count),
+                backgroundColor: '#6366f1',
+                borderRadius: 6
+            }]
+        },
+        options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+    });
+
+    new Chart(document.getElementById('questionAccuracyChart'), {
+        type: 'line',
+        data: {
+            labels: analyticsData.question_accuracy.map(q => 'Q' + q.question_no),
+            datasets: [{
+                label: '% Đúng',
+                data: analyticsData.question_accuracy.map(q => q.accuracy),
+                borderColor: '#10b981',
+                backgroundColor: 'rgba(16, 185, 129, 0.12)',
+                fill: true,
+                tension: 0.25
+            }]
+        },
+        options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { min: 0, max: 100 } } }
+    });
+}
+
+function applyFilters() {
+    const q = (document.getElementById('search-input')?.value || '').trim().toLowerCase();
+    const st = document.getElementById('status-filter')?.value || 'ALL';
+    document.querySelectorAll('.sub-row').forEach(row => {
+        const matchText = !q || row.dataset.search.includes(q);
+        const matchStatus = st === 'ALL' || row.dataset.status === st;
+        row.style.display = (matchText && matchStatus) ? '' : 'none';
+    });
+}
+document.getElementById('search-input')?.addEventListener('input', applyFilters);
+document.getElementById('status-filter')?.addEventListener('change', applyFilters);
 
 function showMsg(elId, text, isErr = false) {
     const el = document.getElementById(elId);

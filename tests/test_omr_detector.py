@@ -111,3 +111,16 @@ def test_omr_detect_50q_with_tilt_and_edge_cases():
 
     assert ans_map[50].selected_option == "B"
     assert ans_map[50].confidence_status == "CLEAR"
+
+
+def test_omr_detect_100q_sheet():
+    answers = {q: ["A", "B", "C", "D"][(q - 1) % 4] for q in range(1, 101)}
+    img = _render_filled_sheet(
+        "sheet_100q", sbd="123456", paper_code="204", answers=answers
+    )
+    result = detect_omr_sheet(img, "sheet_100q")
+
+    assert result.student_code == "123456"
+    assert result.paper_code == "204"
+    assert len(result.answers) == 100
+    assert all(a.confidence_status == "CLEAR" for a in result.answers)

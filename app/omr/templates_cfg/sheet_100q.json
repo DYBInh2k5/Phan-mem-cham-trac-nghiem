@@ -1,0 +1,63 @@
+{
+  "template_code": "sheet_100q",
+  "name": "Phiếu chuẩn 100 câu (A4)",
+  "warped_size": [1440, 2136],
+  "anchor_span_mm": [180.0, 267.0],
+  "anchor_margin_mm": 15.0,
+  "anchor_size_mm": 8.0,
+  "student_code": {
+    "digits": 6,
+    "x_start": 0.56,
+    "y_start": 0.08,
+    "dx": 0.032,
+    "dy": 0.021,
+    "radius_ratio": 0.011
+  },
+  "paper_code": {
+    "digits": 3,
+    "x_start": 0.81,
+    "y_start": 0.08,
+    "dx": 0.032,
+    "dy": 0.021,
+    "radius_ratio": 0.011
+  },
+  "questions": {
+    "total": 100,
+    "options": ["A", "B", "C", "D"],
+    "radius_ratio": 0.009,
+    "blocks": [
+      {
+        "start_q": 1,
+        "end_q": 25,
+        "x_start": 0.08,
+        "y_start": 0.35,
+        "dx": 0.036,
+        "dy": 0.0235
+      },
+      {
+        "start_q": 26,
+        "end_q": 50,
+        "x_start": 0.32,
+        "y_start": 0.35,
+        "dx": 0.036,
+        "dy": 0.0235
+      },
+      {
+        "start_q": 51,
+        "end_q": 75,
+        "x_start": 0.56,
+        "y_start": 0.35,
+        "dx": 0.036,
+        "dy": 0.0235
+      },
+      {
+        "start_q": 76,
+        "end_q": 100,
+        "x_start": 0.80,
+        "y_start": 0.35,
+        "dx": 0.036,
+        "dy": 0.0235
+      }
+    ]
+  }
+}
